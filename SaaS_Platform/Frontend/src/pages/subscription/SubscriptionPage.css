@@ -1,0 +1,201 @@
+/* --- Root Container & Dynamic Background --- */
+.subscription-page-container {
+  padding: 40px 24px;
+  min-height: 100vh;
+  background: 
+    radial-gradient(at 0% 0%, rgba(102, 126, 234, 0.1) 0px, transparent 40%),
+    radial-gradient(at 100% 0%, rgba(118, 75, 162, 0.08) 0px, transparent 40%),
+    linear-gradient(180deg, #ecf3f9 0%, #ffffff 100%);
+  background-attachment: fixed;
+  color: #1e293b; 
+  font-family: 'Inter', -apple-system, sans-serif;
+}
+
+.page-header {
+  margin-bottom: 40px;
+  text-align: left;
+}
+
+.page-header h1 {
+  font-size: 2.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+  color: #0f172a;
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+}
+
+.section-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 40px 0 20px;
+  color: #334155;
+}
+
+/* --- Glassmorphism Card Styling --- */
+.card {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 24px;
+  box-shadow: 
+    0 4px 6px -1px rgba(0, 0, 0, 0.05), 
+    0 10px 20px -5px rgba(102, 126, 234, 0.05);
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+
+.card:hover {
+  transform: translateY(-8px);
+  background: #ffffff;
+  border-color: #667eea;
+  box-shadow: 0 25px 50px -12px rgba(102, 126, 234, 0.2);
+}
+
+/* --- Subscription Hero Section --- */
+.hero-grid {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 10px;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  background: rgba(79, 209, 197, 0.15);
+  color: #2c7a7b;
+  border-radius: 99px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.days-left strong {
+  color: #e53e3e;
+  font-size: 1.2rem;
+}
+
+/* --- Plan Cards Grid --- */
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.active-plan-card {
+  border: 2px solid #667eea !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+}
+
+.current-badge {
+  position: absolute;
+  top: 15px;
+  right: -35px;
+  background: linear-gradient(90deg, #667eea, #764ba2);
+  color: white;
+  padding: 4px 40px;
+  transform: rotate(45deg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+.plan-price {
+  font-size: 2.5rem;
+  font-weight: 800;
+  margin: 12px 0;
+  color: #1e293b;
+}
+
+.price-period {
+  font-size: 1rem;
+  color: #64748b;
+  font-weight: 400;
+}
+
+.plan-features {
+  list-style: none;
+  padding: 0;
+  margin-top: 20px;
+}
+
+.plan-features li {
+  padding: 10px 0;
+  font-size: 0.95rem;
+  color: #475569;
+  display: flex;
+  align-items: center;
+}
+
+.plan-features li::before {
+  content: "✓";
+  margin-right: 12px;
+  color: #667eea;
+  font-weight: 900;
+}
+
+/* --- Recharts Overrides --- */
+.recharts-cartesian-grid-horizontal line {
+  stroke: rgba(0, 0, 0, 0.05);
+}
+
+.recharts-text {
+  font-family: 'Inter', sans-serif;
+  font-weight: 500;
+}
+
+/* --- Modal UI --- */
+.upgrade-selection-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.selected-btn {
+  border: 2px solid #667eea !important;
+  box-shadow: 0 0 15px rgba(102, 126, 234, 0.3);
+}
+
+/* --- Custom Scrollbar --- */
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+  border: 2px solid #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* --- Responsive Adjustments --- */
+@media (max-width: 768px) {
+  .hero-grid {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .upgrade-selection-grid {
+    grid-template-columns: 1fr;
+  }
+}

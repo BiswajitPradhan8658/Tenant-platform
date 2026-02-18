@@ -6,16 +6,11 @@ const { requireRole } = require("../middlewares/roleMiddleware");
 
 // Public routes
 router.post("/", demoController.createDemo);
+
+// Specific public routes BEFORE generic routes
 router.get("/email/:email", demoController.getDemoByEmail);
 
-// Protected routes
-router.get(
-  "/",
-  authMiddleware,
-  requireRole("ADMIN"),
-  demoController.getAllDemos,
-);
-
+// Protected routes - SPECIFIC ROUTES BEFORE WILDCARD PATTERNS
 router.get(
   "/stats",
   authMiddleware,
@@ -23,13 +18,22 @@ router.get(
   demoController.getDemoStats,
 );
 
-router.get(
-  "/:id",
+router.post(
+  "/cleanup",
   authMiddleware,
-  requireRole("ADMIN"),
-  demoController.getDemoById,
+  requireRole("SUPER_ADMIN"),
+  demoController.cleanupExpiredDemos,
 );
 
+// GET all demos with pagination
+router.get(
+  "/",
+  authMiddleware,
+  requireRole("ADMIN"),
+  demoController.getAllDemos,
+);
+
+// Specific ID routes - MUST come AFTER /stats, /cleanup, etc.
 router.patch(
   "/:id/status",
   authMiddleware,
@@ -37,12 +41,12 @@ router.patch(
   demoController.updateDemoStatus,
 );
 
-// Cleanup route (for cron jobs)
-router.post(
-  "/cleanup",
+// Wildcard ID route LAST (catch-all for GET /:id)
+router.get(
+  "/:id",
   authMiddleware,
-  requireRole("SUPER_ADMIN"),
-  demoController.cleanupExpiredDemos,
+  requireRole("ADMIN"),
+  demoController.getDemoById,
 );
 
 module.exports = router;

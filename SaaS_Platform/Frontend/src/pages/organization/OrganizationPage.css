@@ -1,69 +1,83 @@
-.organization-page {
-  padding: 24px;
+/* OrganizationPage.css */
+
+/* Container & Scrolling */
+.organization-page-container {
+  padding: 40px 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+  /* Smooth entry animation */
+  animation: fadeIn 0.6s ease-out;
 }
 
-.organization-page h1 {
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+h1 {
+  font-weight: 800;
+  letter-spacing: -1px;
+  margin-bottom: 32px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Card Overrides for a "Floating" look */
+.organization-page-container .card {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  margin-bottom: 30px;
+}
+
+.organization-page-container .card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+}
+
+/* Form & Input Styling */
+.organization-form-group {
   margin-bottom: 24px;
-  font-size: 28px;
-  color: #1f2937;
 }
 
-.organization-form {
-  max-width: 600px;
-}
-
-.organization-form .form-group {
+/* Chart Customization Labels */
+.text-muted {
+  color: #718096;
+  font-size: 14px;
   margin-bottom: 20px;
+  font-style: italic;
 }
 
-.organization-form label {
-  display: block;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 8px;
+/* Custom Scrollbar for a premium touch */
+::-webkit-scrollbar {
+  width: 8px;
 }
 
-.organization-form input,
-.organization-form select {
-  width: 100%;
-  padding: 12px;
-  border: 2px solid #e5e7eb;
-  border-radius: 8px;
-  font-size: 15px;
-  background: #f9fafb;
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
 }
 
-.organization-form input:focus,
-.organization-form select:focus {
-  outline: none;
-  border-color: #667eea;
+::-webkit-scrollbar-thumb {
+  background: #cbd5e0;
+  border-radius: 10px;
 }
 
-.organization-details {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 24px;
-  margin-top: 24px;
+::-webkit-scrollbar-thumb:hover {
+  background: #a0aec0;
 }
 
-.detail-card {
-  background: white;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+/* Recharts visibility fixes */
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: #edf2f7;
 }
 
-.detail-card h3 {
-  margin: 0 0 16px 0;
-  color: #1f2937;
-  font-size: 18px;
-}
-
-.detail-card p {
-  margin: 8px 0;
-  color: #6b7280;
-}
-
-.detail-card strong {
-  color: #374151;
+.recharts-text {
+  fill: #718096 !important;
+  font-size: 12px;
+  font-weight: 500;
 }

@@ -24,6 +24,7 @@ export const AuditLogsPage = () => {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [pagination, setPagination] = useState({ skip: 0, take: 20 });
 
   const loadAuditLogs = useCallback(async () => {
     if (!organizationId) return;
@@ -31,45 +32,60 @@ export const AuditLogsPage = () => {
     setLoading(true);
     setLoadError("");
     try {
-      const logsData = await auditLogService.getAuditLogs(
+      const logsResponse = await auditLogService.getAuditLogs(
         organizationId,
-        0,
-        20,
+        pagination.skip,
+        pagination.take
       );
-      const statsData = await auditLogService.getAuditLogStats(organizationId);
-      setLogs(logsData.data || []);
+      
+      const statsResponse = await auditLogService.getAuditLogStats(organizationId);
+      
+      // Handle different response structures
+      const logsData = logsResponse.logs || logsResponse.data || logsResponse;
+      const statsData = statsResponse.stats || statsResponse;
+      
+      setLogs(Array.isArray(logsData) ? logsData : []);
       setStats(statsData);
     } catch (error) {
       console.error("Error loading audit logs:", error);
       setLoadError(
         error.response?.data?.message ||
           error.message ||
-          "Failed to load audit logs",
+          "Failed to load audit logs"
       );
     } finally {
       setLoading(false);
     }
-  }, [organizationId]);
+  }, [organizationId, pagination]);
 
   useEffect(() => {
     loadAuditLogs();
   }, [loadAuditLogs]);
 
   const tableRows = logs.map((log) => [
-    log.action,
-    log.userId,
-    new Date(log.timestamp).toLocaleDateString(),
+    log.action || "UNKNOWN",
+    log.userId ? log.userId.substring(0, 8) : "System",
+    new Date(log.createdAt || log.timestamp).toLocaleDateString(),
     log.ipAddress || "-",
   ]);
 
+  // Process action counts from logs
   const actionCounts = logs.reduce((acc, log) => {
     const action = String(log.action || "UNKNOWN");
     acc[action] = (acc[action] || 0) + 1;
     return acc;
   }, {});
 
-  const actionSeries = Object.keys(actionCounts).length
-    ? Object.entries(actionCounts)
+  // Process logs by action from stats if available
+  const statsActionCounts = stats?.logsByAction
+    ? stats.logsByAction.reduce((acc, item) => {
+        acc[item.action] = item._count;
+        return acc;
+      }, {})
+    : actionCounts;
+
+  const actionSeries = Object.keys(statsActionCounts).length
+    ? Object.entries(statsActionCounts)
         .map(([action, count]) => ({ action, count }))
         .sort((a, b) => b.count - a.count)
         .slice(0, 8)
@@ -102,18 +118,39 @@ export const AuditLogsPage = () => {
         <Card>
           <CardHeader>Statistics</CardHeader>
           <CardBody>
-            <p>Total Logs: {stats.totalLogs || 0}</p>
-            <p>Date Range: {stats.dateRange || "N/A"}</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+              <div>
+                <p style={{ margin: '0.5rem 0', fontSize: '0.9rem', color: '#666' }}>Total Logs</p>
+                <p style={{ margin: '0.5rem 0', fontSize: '1.5rem', fontWeight: 'bold', color: '#667eea' }}>
+                  {stats.totalLogs || 0}
+                </p>
+              </div>
+              <div>
+                <p style={{ margin: '0.5rem 0', fontSize: '0.9rem', color: '#666' }}>Last 24 Hours</p>
+                <p style={{ margin: '0.5rem 0', fontSize: '1.5rem', fontWeight: 'bold', color: '#667eea' }}>
+                  {stats.logsLast24Hours || 0}
+                </p>
+              </div>
+              <div>
+                <p style={{ margin: '0.5rem 0', fontSize: '0.9rem', color: '#666' }}>Action Types</p>
+                <p style={{ margin: '0.5rem 0', fontSize: '1.5rem', fontWeight: 'bold', color: '#667eea' }}>
+                  {stats.logsByAction ? stats.logsByAction.length : 0}
+                </p>
+              </div>
+              <div>
+                <p style={{ margin: '0.5rem 0', fontSize: '0.9rem', color: '#666' }}>Top Active Users</p>
+                <p style={{ margin: '0.5rem 0', fontSize: '1.5rem', fontWeight: 'bold', color: '#667eea' }}>
+                  {stats.topActiveUsers || 0}
+                </p>
+              </div>
+            </div>
           </CardBody>
         </Card>
       )}
 
       <Card>
-        <CardHeader>Top Actions (Sample-Friendly)</CardHeader>
+        <CardHeader>Top Actions</CardHeader>
         <CardBody>
-          <p className="text-muted">
-            Uses current page logs when available; otherwise shows placeholders.
-          </p>
           <div style={{ width: "100%", height: 260 }}>
             <ResponsiveContainer>
               <BarChart data={actionSeries}>
@@ -130,12 +167,16 @@ export const AuditLogsPage = () => {
       </Card>
 
       <Card>
-        <CardHeader>Logs</CardHeader>
+        <CardHeader>Recent Logs ({logs.length})</CardHeader>
         <CardBody>
-          <Table
-            headers={["Action", "User", "Timestamp", "IP Address"]}
-            rows={tableRows}
-          />
+          {logs.length > 0 ? (
+            <Table
+              headers={["Action", "User", "Timestamp", "IP Address"]}
+              rows={tableRows}
+            />
+          ) : (
+            <p className="text-muted">No audit logs found</p>
+          )}
         </CardBody>
       </Card>
     </div>

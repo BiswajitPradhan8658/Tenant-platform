@@ -80,6 +80,66 @@ const listAvailablePlans = async () => {
   }
 };
 
+// Create a subscription for an organization
+const createSubscription = async (subscriptionData) => {
+  try {
+    const {
+      organizationId,
+      planName = "FREE",
+      isTrial = false,
+    } = subscriptionData;
+
+    // Ensure plans exist
+    await ensureDefaultPlans();
+
+    // Get the plan
+    const plan = await prisma.plan.findUnique({ where: { name: planName } });
+    if (!plan) {
+      return {
+        success: false,
+        message: `Plan "${planName}" not found`,
+      };
+    }
+
+    // Check if organization already has a subscription
+    const existingSubscription = await prisma.subscription.findUnique({
+      where: { organizationId },
+    });
+
+    if (existingSubscription) {
+      return {
+        success: false,
+        message: "Organization already has an active subscription",
+        data: existingSubscription,
+      };
+    }
+
+    // Create subscription
+    const subscription = await prisma.subscription.create({
+      data: {
+        organizationId,
+        planId: plan.id,
+        status: isTrial ? "TRIAL" : "ACTIVE",
+      },
+      include: {
+        plan: true,
+      },
+    });
+
+    return {
+      success: true,
+      message: "Subscription created successfully",
+      data: subscription,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: "Failed to create subscription",
+      error: error.message,
+    };
+  }
+};
+
 // Get the active subscription for an organization
 const getActiveSubscription = async (organizationId) => {
   try {
@@ -191,6 +251,7 @@ const checkSubscriptionStatus = async (organizationId) => {
 module.exports = {
   ensureDefaultPlans,
   createDefaultFreeSubscription,
+  createSubscription,
   getActiveSubscription,
   checkSubscriptionStatus,
   listAvailablePlans,

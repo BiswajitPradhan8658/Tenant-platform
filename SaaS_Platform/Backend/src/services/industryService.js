@@ -1,5 +1,4 @@
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const prisma = require("../config/prismaClient");
 
 // Default industry features configuration
 const DEFAULT_INDUSTRY_FEATURES = {

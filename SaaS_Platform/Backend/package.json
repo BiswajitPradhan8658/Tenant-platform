@@ -10,7 +10,9 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
-    "db:test": "node test-db-connection.js"
+    "db:test": "node test-db-connection.js",
+    "db:seed": "node prisma/seed.js",
+    "db:setup": "npm run prisma:generate && npm run prisma:migrate:deploy && npm run db:seed"
   },
   "keywords": [],
   "author": "",

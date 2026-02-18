@@ -183,6 +183,35 @@ export const DashboardPage = () => {
           </CardBody>
         </Card>
 
+        <LineChart data={usageSeries}>
+  {/* Add a subtle glow filter if you want to be extra, but colors alone work great */}
+  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.1)" />
+  <XAxis dataKey="day" axisLine={false} tickLine={false} />
+  <YAxis axisLine={false} tickLine={false} />
+  <Tooltip 
+    contentStyle={{ backgroundColor: '#1a1c2c', border: '1px solid #4fd1c5', borderRadius: '8px' }}
+    itemStyle={{ color: '#fff' }}
+  />
+  <Legend />
+  <Line
+    type="monotone"
+    dataKey="activeUsers"
+    name="Active Users"
+    stroke="#4fd1c5" 
+    strokeWidth={3}
+    dot={{ r: 4, fill: '#4fd1c5' }}
+    activeDot={{ r: 8 }}
+  />
+  <Line
+    type="monotone"
+    dataKey="apiCalls"
+    name="API Calls"
+    stroke="#9f7aea"
+    strokeWidth={3}
+    dot={false}
+  />
+</LineChart>
+
         <Card>
           <CardHeader>Feature Adoption (Sample)</CardHeader>
           <CardBody>

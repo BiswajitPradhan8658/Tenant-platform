@@ -1,5 +1,4 @@
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const prisma = require("../config/prismaClient");
 
 // Lead scoring weights
 const LEAD_SCORE_WEIGHTS = {

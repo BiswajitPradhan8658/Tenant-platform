@@ -42,6 +42,14 @@ enum OnboardingStep {
   COMPLETED        // Onboarding completed
 }
 
+// Enum for user status
+enum UserStatus {
+  ACTIVE        // User is active and can access the system
+  INACTIVE      // User is temporarily inactive
+  DELETED       // User is soft-deleted and can be recovered
+  SUSPENDED     // User account is suspended
+}
+
 // Organization model - represents a tenant in the multi-tenant system
 model Organization {
   id                      String                @id @default(uuid()) @db.Uuid
@@ -54,6 +62,7 @@ model Organization {
   industryType            IndustryType?         // Industry type for this organization
   ownerId                 String?               @db.Uuid  // Add ownerId field
   users                   User[]                @relation("OrganizationUsers")
+  userOrganizations       UserOrganization[]    @relation("UserOrganizationRelations")
   subscriptions           Subscription[]        @relation("OrganizationSubscriptions")
   partnerOrganization     PartnerOrganization?  @relation("OrganizationPartner")
   onboardingStatus        OnboardingStatus?     @relation("OrganizationOnboarding")
@@ -70,22 +79,64 @@ model Organization {
 
 // User model - represents a user in the system
 model User {
-  id                    String           @id @default(uuid()) @db.Uuid
+  id                    String                @id @default(uuid()) @db.Uuid
   firstName             String
   lastName              String
-  email                 String           @unique
-  password              String           // Should store hashed password
-  role                  UserRole         @default(USER)
-  emailVerified         Boolean          @default(false)
-  verificationToken     String?          @unique  // Token for email verification
-  verificationExpiresAt DateTime?        // Expiration time for verification token
-  organization          Organization     @relation("OrganizationUsers", fields: [organizationId], references: [id], onDelete: Cascade)
-  organizationId        String           @db.Uuid
-  refreshTokens         RefreshToken[]   @relation("UserRefreshTokens")
-  createdAt             DateTime         @default(now())
-  updatedAt             DateTime         @updatedAt
+  email                 String                @unique
+  password              String                // Should store hashed password
+  role                  UserRole              @default(USER)
+  emailVerified         Boolean               @default(false)
+  verificationToken     String?               @unique  // Token for email verification
+  verificationExpiresAt DateTime?             // Expiration time for verification token
+  region                String                @default("US")  // User's preferred region
+  language              String                @default("en")  // User's preferred language
+  status                UserStatus            @default(ACTIVE)  // User status (ACTIVE, INACTIVE, DELETED)
+  phoneNumber           String?
+  avatar                String?
+  bio                   String?
+  
+  // Primary organization (for backward compatibility)
+  organization          Organization          @relation("OrganizationUsers", fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId        String                @db.Uuid
+  
+  // Many-to-many relationship for multiple organizations
+  userOrganizations     UserOrganization[]    @relation("UserOrganizations")
+  refreshTokens         RefreshToken[]        @relation("UserRefreshTokens")
+  auditLogs             AuditLog[]            @relation("AuditLogUsers")
+  
+  // Recovery fields
+  deletedAt             DateTime?             // Soft delete timestamp
+  recoveryToken         String?               // Token for account recovery (nullable, not unique)
+  recoveryExpiresAt     DateTime?
+  
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
 
+  @@index([status])
+  @@index([organizationId])
   @@map("users")
+}
+
+// UserOrganization model - join table for many-to-many user-organization relationship
+model UserOrganization {
+  id               String       @id @default(uuid()) @db.Uuid
+  user             User         @relation("UserOrganizations", fields: [userId], references: [id], onDelete: Cascade)
+  userId           String       @db.Uuid
+  organization     Organization @relation("UserOrganizationRelations", fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId   String       @db.Uuid
+  role             UserRole     @default(USER)  // Role specific to this organization
+  status           UserStatus   @default(ACTIVE)  // Status in this organization
+  joinedAt         DateTime     @default(now())
+  leftAt           DateTime?    // When user left the organization
+  isOwner          Boolean      @default(false)  // Is this user the owner of this organization
+  
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@unique([userId, organizationId])
+  @@index([userId])
+  @@index([organizationId])
+  @@map("user_organizations")
 }
 
 // Plan model - represents a pricing plan
@@ -211,6 +262,7 @@ model AuditLog {
   id             String       @id @default(uuid()) @db.Uuid
   organization   Organization @relation("OrganizationAuditLogs", fields: [organizationId], references: [id], onDelete: Cascade)
   organizationId String       @db.Uuid
+  user           User?        @relation("AuditLogUsers", fields: [userId], references: [id], onDelete: SetNull)
   userId         String?      @db.Uuid              // Nullable for system-level actions
   action         String                             // Action type (e.g., LOGIN, CREATE_USER, etc.)
   metadata       Json?                              // Additional context as JSON

@@ -1,4 +1,5 @@
 import "../common/styles.css";
+import "./SubscriptionPage.css";
 import { useCallback, useEffect, useMemo, useState, useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSubscription, useAppDispatch } from "../../store/hooks";
@@ -53,8 +54,7 @@ export const SubscriptionPage = () => {
       dispatch(setSubscription(data));
     } catch (error) {
       console.error("Error loading subscription:", error);
-      const message =
-        error.response?.data?.message || "Failed to load subscription";
+      const message = error.response?.data?.message || "Failed to load subscription";
       setLoadError(message);
       addNotification?.(message, "error");
     } finally {
@@ -70,7 +70,6 @@ export const SubscriptionPage = () => {
       setAvailablePlans(plans);
     } catch (error) {
       console.error("Error loading plans:", error);
-      // Fallback: keep showing PLAN_FEATURES
     } finally {
       setPlansLoading(false);
     }
@@ -83,19 +82,11 @@ export const SubscriptionPage = () => {
 
   const handleUpgrade = async () => {
     try {
-      // Create a Razorpay order on backend
       const checkout = await subscriptionService.createCheckout(selectedPlan);
+      if (!checkout?.success) throw new Error(checkout?.message || "Failed to create checkout");
 
-      if (!checkout?.success) {
-        throw new Error(checkout?.message || "Failed to create checkout");
-      }
-
-      const ok = await loadScript(
-        "https://checkout.razorpay.com/v1/checkout.js",
-      );
-      if (!ok || !window.Razorpay) {
-        throw new Error("Failed to load Razorpay Checkout");
-      }
+      const ok = await loadScript("https://checkout.razorpay.com/v1/checkout.js");
+      if (!ok || !window.Razorpay) throw new Error("Failed to load Razorpay Checkout");
 
       const options = {
         key: checkout.data.keyId,
@@ -111,10 +102,7 @@ export const SubscriptionPage = () => {
             setShowUpgradeModal(false);
             addNotification?.("Subscription upgraded successfully", "success");
           } catch (err) {
-            addNotification?.(
-              err.response?.data?.message || "Payment verification failed",
-              "error",
-            );
+            addNotification?.(err.response?.data?.message || "Payment verification failed", "error");
           }
         },
       };
@@ -122,29 +110,23 @@ export const SubscriptionPage = () => {
       const rzp = new window.Razorpay(options);
       rzp.open();
     } catch (error) {
-      addNotification?.(
-        error.response?.data?.message || "Failed to upgrade subscription",
-        "error",
-      );
+      addNotification?.(error.response?.data?.message || "Failed to upgrade subscription", "error");
     }
   };
 
   const currentPlanName = subscription.subscription?.plan;
   const paidPlanButtons = useMemo(
-    () =>
-      availablePlans.length > 0
+    () => availablePlans.length > 0
         ? availablePlans.filter((p) => p.name !== "FREE")
         : Object.keys(PLAN_FEATURES).filter((key) => key !== "FREE"),
-    [availablePlans],
+    [availablePlans]
   );
 
-  const plansToDisplay =
-    availablePlans.length > 0
+  const plansToDisplay = availablePlans.length > 0
       ? availablePlans.map((p) => ({
           key: p.name,
           name: p.name,
-          price:
-            p.priceMonthly === 0 ? 0 : Number(p.priceMonthly ?? 0).toFixed(0),
+          price: p.priceMonthly === 0 ? 0 : Number(p.priceMonthly ?? 0).toFixed(0),
           users: p.maxUsers,
           features: PLAN_FEATURES[p.name]?.features || [],
         }))
@@ -165,119 +147,92 @@ export const SubscriptionPage = () => {
     .slice(0, 6);
 
   return (
-    <div>
-      <h1>Subscription Management</h1>
+    <div className="subscription-page-container">
+      <header className="page-header">
+        <h1>Subscription Management</h1>
+        <p className="text-muted">Scale your plan as your organization grows.</p>
+      </header>
 
       {(loading || plansLoading) && <LoadingSpinner />}
 
       {!loading && !plansLoading && !subscription.subscription && (
         <Card>
-          <CardHeader>Subscription</CardHeader>
-          <CardBody>
-            <p className="text-muted">
-              {loadError ? loadError : "No subscription data loaded yet."}
-            </p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Button variant="primary" onClick={loadSubscriptionData}>
-                Retry
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => navigate("/organization")}
-              >
-                Go to Organization
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => navigate("/onboarding")}
-              >
-                Go to Onboarding
-              </Button>
+          <CardBody className="error-state">
+            <p className="text-muted">{loadError ? loadError : "No subscription data loaded."}</p>
+            <div className="button-group">
+              <Button variant="primary" onClick={loadSubscriptionData}>Retry</Button>
+              <Button variant="secondary" onClick={() => navigate("/organization")}>Go to Organization</Button>
             </div>
           </CardBody>
         </Card>
       )}
 
       {subscription.subscription && (
-        <div>
-          <Card>
-            <CardHeader>Current Plan</CardHeader>
-            <CardBody>
-              <h3>{subscription.subscription.plan}</h3>
-              <p>Status: {subscription.subscription.status}</p>
-              {subscription.subscription.startDate && (
-                <p className="text-muted">
-                  Started:{" "}
-                  {new Date(
-                    subscription.subscription.startDate,
-                  ).toLocaleDateString()}
-                </p>
-              )}
-              {subscription.subscription.daysRemaining !== null &&
-                subscription.subscription.daysRemaining !== undefined && (
-                  <p className="text-muted">
-                    Days remaining: {subscription.subscription.daysRemaining}
-                  </p>
-                )}
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setSelectedPlan(null);
-                  setShowUpgradeModal(true);
-                }}
-              >
-                Upgrade Plan
-              </Button>
-            </CardBody>
-          </Card>
+        <div className="subscription-content">
+          {/* Section 1: Hero Current Plan Card */}
+          <div className="current-plan-hero">
+            <Card>
+              <CardHeader>Current Subscription Status</CardHeader>
+              <CardBody>
+                <div className="hero-grid">
+                  <div className="hero-text">
+                    <h2 className="gradient-text">{subscription.subscription.plan}</h2>
+                    <p className="status-badge">{subscription.subscription.status}</p>
+                  </div>
+                  <div className="hero-details">
+                    {subscription.subscription.startDate && (
+                      <p className="text-muted">Started: {new Date(subscription.subscription.startDate).toLocaleDateString()}</p>
+                    )}
+                    {subscription.subscription.daysRemaining !== undefined && (
+                      <p className="days-left"><strong>{subscription.subscription.daysRemaining}</strong> days remaining</p>
+                    )}
+                  </div>
+                  <Button variant="primary" onClick={() => { setSelectedPlan(null); setShowUpgradeModal(true); }}>
+                    Upgrade Now
+                  </Button>
+                </div>
+              </CardBody>
+            </Card>
+          </div>
 
+          {/* Section 2: Comparison Chart */}
           <Card>
-            <CardHeader>Plan Comparison (Sample-Friendly)</CardHeader>
+            <CardHeader>Plan Comparison</CardHeader>
             <CardBody>
-              <p className="text-muted">
-                Uses real plan data when available; otherwise shows placeholders
-                from defaults.
-              </p>
-              <div style={{ width: "100%", height: 260 }}>
+              <div style={{ width: "100%", height: 300 }}>
                 <ResponsiveContainer>
-                  <BarChart data={planChartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip />
-                    <Legend />
-                    <Bar
-                      dataKey="monthlyPrice"
-                      name="Monthly Price"
-                      fill="#667eea"
+                  <BarChart data={planChartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#718096'}} />
+                    <YAxis axisLine={false} tickLine={false} tick={{fill: '#718096'}} />
+                    <Tooltip 
+                      cursor={{fill: 'rgba(102, 126, 234, 0.05)'}}
+                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px rgba(0,0,0,0.1)' }}
                     />
-                    <Bar dataKey="maxUsers" name="Max Users" fill="#764ba2" />
+                    <Legend iconType="circle" />
+                    <Bar dataKey="monthlyPrice" name="Monthly Price ($)" fill="#667eea" radius={[6, 6, 0, 0]} barSize={40} />
+                    <Bar dataKey="maxUsers" name="Max Users" fill="#764ba2" radius={[6, 6, 0, 0]} barSize={40} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </CardBody>
           </Card>
 
-          <h2>Available Plans</h2>
+          {/* Section 3: Detailed Plans Grid */}
+          <h2 className="section-title">Available Plans</h2>
           <div className="plans-grid">
             {plansToDisplay.map((plan) => (
-              <Card key={plan.key}>
-                <CardHeader>
-                  {plan.name}
-                  {currentPlanName === plan.key ? " (Current)" : ""}
-                </CardHeader>
+              <Card key={plan.key} className={currentPlanName === plan.key ? "active-plan-card" : ""}>
+                {currentPlanName === plan.key && <div className="current-badge">Active</div>}
+                <CardHeader><span style={{ fontWeight: 700 }}>{plan.name}</span></CardHeader>
                 <CardBody>
-                  <p className="plan-price">
-                    {typeof plan.price === "number" ||
-                    /^\d+$/.test(String(plan.price))
-                      ? `$${plan.price}`
-                      : plan.price}
-                  </p>
-                  <p>Max Users: {plan.users}</p>
+                  <div className="plan-price">
+                    {typeof plan.price === "number" || /^\d+$/.test(String(plan.price)) ? `$${plan.price}` : plan.price}
+                    <span className="price-period">/mo</span>
+                  </div>
+                  <p className="user-limit">Up to {plan.users} Users</p>
                   <ul className="plan-features">
-                    {plan.features.map((feature, idx) => (
-                      <li key={idx}>{feature}</li>
-                    ))}
+                    {plan.features.map((feature, idx) => <li key={idx}>{feature}</li>)}
                   </ul>
                 </CardBody>
               </Card>
@@ -286,45 +241,28 @@ export const SubscriptionPage = () => {
         </div>
       )}
 
+      {/* Upgrade Modal */}
       <Modal
         isOpen={showUpgradeModal}
         onClose={() => setShowUpgradeModal(false)}
-        title="Upgrade Subscription"
+        title="Choose Your New Plan"
         footer={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => setShowUpgradeModal(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              onClick={handleUpgrade}
-              disabled={!selectedPlan}
-            >
-              Upgrade
-            </Button>
-          </>
+          <div className="modal-footer-btns">
+            <Button variant="secondary" onClick={() => setShowUpgradeModal(false)}>Cancel</Button>
+            <Button variant="primary" onClick={handleUpgrade} disabled={!selectedPlan}>Proceed to Payment</Button>
+          </div>
         }
       >
-        <p>Select a plan to upgrade to:</p>
-        <div className="plans-grid">
+        <div className="upgrade-selection-grid">
           {paidPlanButtons.map((planKeyOrObj) => {
-            const key =
-              typeof planKeyOrObj === "string"
-                ? planKeyOrObj
-                : planKeyOrObj.name;
-            const label =
-              typeof planKeyOrObj === "string"
-                ? PLAN_FEATURES[planKeyOrObj]?.name || planKeyOrObj
-                : planKeyOrObj.name;
-
+            const key = typeof planKeyOrObj === "string" ? planKeyOrObj : planKeyOrObj.name;
+            const label = typeof planKeyOrObj === "string" ? (PLAN_FEATURES[planKeyOrObj]?.name || planKeyOrObj) : planKeyOrObj.name;
             return (
               <Button
                 key={key}
                 variant={selectedPlan === key ? "primary" : "secondary"}
                 onClick={() => setSelectedPlan(key)}
+                className={selectedPlan === key ? "selected-btn" : ""}
               >
                 {label}
               </Button>

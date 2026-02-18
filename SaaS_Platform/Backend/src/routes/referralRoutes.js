@@ -31,32 +31,11 @@ router.post(
 );
 
 /**
- * GET /api/referrals/validate/:code
- * Validate a referral code
- * Requires: Authentication
- */
-router.get(
-  '/validate/:code',
-  authMiddleware,
-  validateCode
-);
-
-/**
- * GET /api/referrals/:code
- * Get referral details by code
- * Requires: Authentication
- */
-router.get(
-  '/:code',
-  authMiddleware,
-  getReferralDetails
-);
-
-/**
  * GET /api/referrals/made
  * Get referrals made by current organization
  * Requires: Authentication
  * Query: limit, offset, status
+ * NOTE: Must come BEFORE /:code route
  */
 router.get(
   '/made',
@@ -69,6 +48,7 @@ router.get(
  * Get referrals received by current organization
  * Requires: Authentication
  * Query: limit, offset, status
+ * NOTE: Must come BEFORE /:code route
  */
 router.get(
   '/received',
@@ -80,11 +60,24 @@ router.get(
  * GET /api/referrals/stats
  * Get referral statistics for current organization
  * Requires: Authentication
+ * NOTE: Must come BEFORE /:code route
  */
 router.get(
   '/stats',
   authMiddleware,
   getReferralStatistics
+);
+
+/**
+ * GET /api/referrals/validate/:code
+ * Validate a referral code
+ * Requires: Authentication
+ * NOTE: Must come BEFORE /:code to avoid route param collision
+ */
+router.get(
+  '/validate/:code',
+  authMiddleware,
+  validateCode
 );
 
 /**
@@ -97,6 +90,7 @@ router.get(
  * Create referral between two organizations
  * Requires: Authentication, Admin role
  * Body: { referredOrganizationId }
+ * NOTE: Must come BEFORE /:code route
  */
 router.post(
   '/create',
@@ -110,6 +104,7 @@ router.post(
  * POST /api/referrals/:code/complete
  * Complete/claim referral reward
  * Requires: Authentication, Admin role
+ * NOTE: Must come BEFORE generic /:code route
  */
 router.post(
   '/:code/complete',
@@ -124,6 +119,7 @@ router.post(
  * Mark referral as failed/cancelled
  * Requires: Authentication, Admin role
  * Body: { reason }
+ * NOTE: Must come BEFORE generic /:code route
  */
 router.post(
   '/:code/fail',
@@ -131,6 +127,18 @@ router.post(
   requireEmailVerification,
   requireRole('ADMIN'),
   failReward
+);
+
+/**
+ * GET /api/referrals/:code
+ * Get referral details by code
+ * Requires: Authentication
+ * NOTE: This GENERIC route must come LAST after all specific /:code/* routes
+ */
+router.get(
+  '/:code',
+  authMiddleware,
+  getReferralDetails
 );
 
 module.exports = router;

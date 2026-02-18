@@ -27,3 +27,7 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+
+
+SaaS_Platform/Frontend/node_modules/*
+SaaS_Platform/Backend/node_modules/*

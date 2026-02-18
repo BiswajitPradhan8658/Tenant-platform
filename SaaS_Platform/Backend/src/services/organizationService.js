@@ -1,5 +1,60 @@
 const prisma = require("../config/prismaClient");
 
+// Create a new organization
+const createOrganization = async (organizationData) => {
+  try {
+    const {
+      name,
+      country = "US",
+      currency = "USD",
+      timezone = "UTC",
+      language = "en",
+      industryType = "GENERIC",
+    } = organizationData;
+
+    // Validate required fields
+    if (!name || name.trim().length < 2) {
+      return {
+        success: false,
+        message: "Organization name is required and must be at least 2 characters",
+      };
+    }
+
+    // Check if name already exists
+    const existingOrg = await prisma.organization.findUnique({
+      where: { name: name.trim() },
+    });
+
+    if (existingOrg) {
+      return { success: false, message: "Organization name already exists" };
+    }
+
+    // Create organization
+    const organization = await prisma.organization.create({
+      data: {
+        name: name.trim(),
+        country,
+        currency,
+        timezone,
+        language,
+        industryType,
+      },
+    });
+
+    return {
+      success: true,
+      message: "Organization created successfully",
+      data: organization,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: "Failed to create organization",
+      error: error.message,
+    };
+  }
+};
+
 // Get organization by ID
 const getOrganizationById = async (organizationId) => {
   try {
@@ -172,6 +227,7 @@ const getOrganizationSettings = async (organizationId) => {
 };
 
 module.exports = {
+  createOrganization,
   getOrganizationById,
   getAllOrganizations,
   updateOrganization,

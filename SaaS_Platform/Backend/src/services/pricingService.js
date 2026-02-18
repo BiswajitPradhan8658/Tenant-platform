@@ -1,5 +1,4 @@
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const prisma = require("../config/prismaClient");
 
 // Regional pricing configuration
 const DEFAULT_REGIONAL_PRICING = [

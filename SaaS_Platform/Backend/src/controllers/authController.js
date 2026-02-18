@@ -16,18 +16,21 @@ const JWT_SECRET = config.jwt.secret;
 const REFRESH_TOKEN_SECRET = config.refreshToken.secret;
 
 // Generate Access Token (short-lived - 1 hour)
-const generateAccessToken = (user) => {
-  // Many API routes rely on req.user.organizationId and req.user.role.
-  // Keep these in the access token so authMiddleware can attach them without
-  // requiring an extra DB lookup on every request.
+// Now includes activeOrganizationId for multi-org context
+const generateAccessToken = (user, activeOrganizationId = null) => {
+  // Use provided activeOrganizationId or fall back to user's primary organization
+  const orgId = activeOrganizationId || user.organizationId;
+  
   return jwt.sign(
     {
       id: user.id,
+      email: user.email,
       role: user.role,
-      organizationId: user.organizationId,
+      activeOrganizationId: orgId,  // Add active organization to token
+      timestamp: Date.now(),
     },
     JWT_SECRET,
-    { expiresIn: "1h" },
+    { expiresIn: '1h' },
   );
 };
 
@@ -184,9 +187,28 @@ const register = async (req, res) => {
       // Create referral record if referral code was provided
       let referral = null;
       if (referrerOrganizationId) {
+        // Generate a new unique referral code for this referral relationship
+        const crypto = require('crypto');
+        let newReferralCode;
+        let isUnique = false;
+        
+        // Generate unique referral code
+        while (!isUnique) {
+          const timestamp = Math.floor(Date.now() / 1000).toString(16);
+          const randomPart = crypto.randomBytes(2).toString('hex').toUpperCase();
+          const orgPart = organization.id.substring(0, 8).toUpperCase();
+          newReferralCode = `REF-${orgPart}-${timestamp}-${randomPart}`;
+          
+          // Check if code already exists
+          const existing = await tx.referral.findUnique({
+            where: { referralCode: newReferralCode }
+          });
+          isUnique = !existing;
+        }
+        
         referral = await tx.referral.create({
           data: {
-            referralCode,
+            referralCode: newReferralCode,
             referrerOrganizationId,
             referredOrganizationId: organization.id,
             rewardStatus: "PENDING",
@@ -253,9 +275,10 @@ const register = async (req, res) => {
 
 // Login controller
 // Returns both access token and refresh token
+// Supports multi-organization: user can specify which organization to log into
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, organizationId } = req.body;
 
     // Validate user exists
     const user = await prisma.user.findUnique({ where: { email } });
@@ -285,8 +308,34 @@ const login = async (req, res) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
-    // Generate access token (short-lived)
-    const accessToken = generateAccessToken(user);
+    // Determine active organization
+    let activeOrganizationId = user.organizationId; // Default to primary org
+
+    // If user specified an organization, validate they belong to it
+    if (organizationId) {
+      const userOrgs = await prisma.userOrganization.findMany({
+        where: {
+          userId: user.id,
+          status: 'ACTIVE',
+          leftAt: null
+        },
+        select: { organizationId: true }
+      });
+
+      const userOrgIds = userOrgs.map(uo => uo.organizationId);
+      
+      if (!userOrgIds.includes(organizationId)) {
+        return res.status(403).json({ 
+          message: "User does not have access to this organization",
+          availableOrganizations: userOrgIds
+        });
+      }
+
+      activeOrganizationId = organizationId;
+    }
+
+    // Generate access token with active organization context
+    const accessToken = generateAccessToken(user, activeOrganizationId);
 
     // Generate refresh token (long-lived)
     const refreshToken = generateRefreshToken(user.id);
@@ -305,9 +354,31 @@ const login = async (req, res) => {
       },
     });
 
+    // Get active organization details
+    const activeOrg = await prisma.organization.findUnique({
+      where: { id: activeOrganizationId },
+      select: { id: true, name: true }
+    });
+
+    // Get all organizations user belongs to (for switching)
+    const userOrganizations = await prisma.userOrganization.findMany({
+      where: {
+        userId: user.id,
+        status: 'ACTIVE',
+        leftAt: null
+      },
+      select: {
+        organization: {
+          select: { id: true, name: true }
+        },
+        role: true
+      }
+    });
+
     // Log successful login
-    await createAuditLog(user.organizationId, user.id, AuditLogActions.LOGIN, {
+    await createAuditLog(activeOrganizationId, user.id, AuditLogActions.LOGIN, {
       email,
+      organizationId: activeOrganizationId,
       ipAddress: req.ip,
       userAgent: req.get("user-agent"),
       success: true,
@@ -326,7 +397,13 @@ const login = async (req, res) => {
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
-        organizationId: user.organizationId,
+        activeOrganizationId: activeOrganizationId,
+        activeOrganization: activeOrg,
+        organizations: userOrganizations.map(uo => ({
+          id: uo.organization.id,
+          name: uo.organization.name,
+          role: uo.role
+        }))
       },
     });
   } catch (error) {

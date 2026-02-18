@@ -25,6 +25,12 @@ import TrustSecurityPage from "./pages/trust-security/TrustSecurityPage";
 import AuditLogsPage from "./pages/audit-logs/AuditLogsPage";
 import GTMAnalyticsPage from "./pages/gtm-analytics/GTMAnalyticsPage";
 
+// Public Pages
+import IndustriesPage from "./pages/common/IndustriesPage";
+import PricingPage from "./pages/common/PricingPage";
+import CaseStudiesPage from "./pages/common/CaseStudiesPage";
+import SocialProofPage from "./pages/common/SocialProofPage";
+
 import { ROLES } from "./utils/constants";
 
 function App() {
@@ -36,6 +42,10 @@ function App() {
             {/* Public Routes */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/industries" element={<IndustriesPage />} />
+            <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/case-studies" element={<CaseStudiesPage />} />
+            <Route path="/social-proof" element={<SocialProofPage />} />
 
             {/* Protected Routes */}
             <Route

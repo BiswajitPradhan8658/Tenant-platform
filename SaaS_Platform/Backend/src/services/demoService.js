@@ -1,8 +1,7 @@
-const { PrismaClient } = require("@prisma/client");
 const { v4: uuidv4 } = require("uuid");
+const prisma = require("../config/prismaClient");
 const organizationService = require("./organizationService");
 const subscriptionService = require("./subscriptionService");
-const prisma = new PrismaClient();
 
 // Default demo expiration (in hours)
 const DEMO_EXPIRATION_HOURS = 72;
@@ -83,7 +82,7 @@ const createDemoOrganization = async (demoData) => {
   const finalOrgName = `${orgName}-${uniqueSuffix}`;
 
   // Create organization
-  const organization = await organizationService.createOrganization({
+  const orgResult = await organizationService.createOrganization({
     name: finalOrgName,
     country: country || "US",
     currency: getCurrencyByCountry(country),
@@ -92,12 +91,22 @@ const createDemoOrganization = async (demoData) => {
     industryType: industryTypeId,
   });
 
+  if (!orgResult.success) {
+    throw new Error(`Failed to create organization: ${orgResult.message}`);
+  }
+
+  const organization = orgResult.data;
+
   // Create subscription with trial
-  await subscriptionService.createSubscription({
+  const subResult = await subscriptionService.createSubscription({
     organizationId: organization.id,
     planName: "PRO",
     isTrial: true,
   });
+
+  if (!subResult.success) {
+    throw new Error(`Failed to create subscription: ${subResult.message}`);
+  }
 
   // Calculate expiration
   const expiresAt = new Date();
