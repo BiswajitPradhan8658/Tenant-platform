@@ -1,0 +1,489 @@
+// Prisma schema for SaaS multi-tenant application
+// Database: PostgreSQL
+// Client: @prisma/client
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enum for user roles in the system
+enum UserRole {
+  SUPER_ADMIN  // Full system access
+  ADMIN        // Organization admin with full control
+  STAFF        // Staff member with limited access
+  USER         // Regular user with basic access
+}
+
+// Enum for subscription plans
+enum PlanType {
+  FREE         // Free tier with limited features
+  PRO          // Professional tier with standard features
+  ENTERPRISE   // Enterprise tier with premium features
+}
+
+// Enum for subscription status
+enum SubscriptionStatus {
+  ACTIVE       // Active paid or trial subscription
+  TRIAL        // Trial period subscription
+  CANCELLED    // Cancelled subscription
+}
+
+// Enum for onboarding steps
+enum OnboardingStep {
+  SIGNUP           // User has signed up
+  PROFILE_SETUP    // Organization profile completed
+  TEAM_INVITE      // Team members invited
+  PLAN_SELECTED    // Subscription plan selected
+  COMPLETED        // Onboarding completed
+}
+
+// Organization model - represents a tenant in the multi-tenant system
+model Organization {
+  id                      String                @id @default(uuid()) @db.Uuid
+  name                    String                @unique
+  country                 String?
+  currency                String                @default("USD")
+  timezone                String                @default("UTC")
+  language                String                @default("en")
+  complianceRegion        String?
+  industryType            IndustryType?         // Industry type for this organization
+  ownerId                 String?               @db.Uuid  // Add ownerId field
+  users                   User[]                @relation("OrganizationUsers")
+  subscriptions           Subscription[]        @relation("OrganizationSubscriptions")
+  partnerOrganization     PartnerOrganization?  @relation("OrganizationPartner")
+  onboardingStatus        OnboardingStatus?     @relation("OrganizationOnboarding")
+  auditLogs               AuditLog[]            @relation("OrganizationAuditLogs")
+  referralsAsReferrer     Referral[]            @relation("ReferrerOrganizations")      // Referrals this org made
+  referralsAsReferred     Referral[]            @relation("ReferredOrganizations")      // Referrals this org received
+  organizationModules     OrganizationModule[]
+  demos                   Demo[]
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+
+  @@map("organizations")
+}
+
+// User model - represents a user in the system
+model User {
+  id                    String           @id @default(uuid()) @db.Uuid
+  firstName             String
+  lastName              String
+  email                 String           @unique
+  password              String           // Should store hashed password
+  role                  UserRole         @default(USER)
+  emailVerified         Boolean          @default(false)
+  verificationToken     String?          @unique  // Token for email verification
+  verificationExpiresAt DateTime?        // Expiration time for verification token
+  organization          Organization     @relation("OrganizationUsers", fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId        String           @db.Uuid
+  refreshTokens         RefreshToken[]   @relation("UserRefreshTokens")
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  @@map("users")
+}
+
+// Plan model - represents a pricing plan
+model Plan {
+  id            String         @id @default(uuid()) @db.Uuid
+  name          PlanType       @unique
+  priceMonthly  Float          // Monthly price in USD
+  priceYearly   Float          // Yearly price in USD
+  maxUsers      Int            // Maximum number of users allowed
+  isActive      Boolean        @default(true)
+  subscriptions Subscription[] @relation("PlanSubscriptions")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@map("plans")
+}
+
+// Subscription model - represents an organization's subscription to a plan
+model Subscription {
+  id             String               @id @default(uuid()) @db.Uuid
+  organization   Organization         @relation("OrganizationSubscriptions", fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String               @db.Uuid
+  plan           Plan                 @relation("PlanSubscriptions", fields: [planId], references: [id], onDelete: Restrict)
+  planId         String               @db.Uuid
+  status         SubscriptionStatus   @default(ACTIVE)
+  startDate      DateTime             @default(now())
+  endDate        DateTime?            // Null means subscription is active indefinitely
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@unique([organizationId])  // Each organization can have only one active subscription
+  @@map("subscriptions")
+}
+
+// Partner model - represents a partner in the partner ecosystem
+model Partner {
+  id                    String                @id @default(uuid()) @db.Uuid
+  name                  String
+  email                 String                @unique
+  phone                 String?
+  company               String?
+  tier                  PartnerTier           @default(BRONZE)
+  commissionRate        Float                 // Commission rate as percentage (e.g., 20 for 20%)
+  minMonthlyRevenue     Float                 @default(0)
+  totalRevenue          Float                 @default(0)
+  totalCommission       Float                 @default(0)
+  isActive              Boolean               @default(true)
+  isApproved            Boolean               @default(false)
+  approvedAt            DateTime?
+  partnerOrganizations  PartnerOrganization[] @relation("PartnerOrganizations")
+  leads                 Lead[]
+  branding              PartnerBranding?
+  performance           PartnerPerformance[]
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  @@map("partners")
+}
+
+// PartnerOrganization model - represents a many-to-many relationship between partners and organizations
+model PartnerOrganization {
+  id             String       @id @default(uuid()) @db.Uuid
+  partner        Partner      @relation("PartnerOrganizations", fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId      String       @db.Uuid
+  organization   Organization @relation("OrganizationPartner", fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String       @unique @db.Uuid  // Unique constraint ensures one partner per organization
+  onboardedAt    DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([partnerId, organizationId])  // Prevent duplicate partnerships
+  @@map("partner_organizations")
+}
+
+// OnboardingStatus model - tracks customer onboarding progress
+model OnboardingStatus {
+  id             String          @id @default(uuid()) @db.Uuid
+  organization   Organization    @relation("OrganizationOnboarding", fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String          @unique @db.Uuid
+  step           OnboardingStep  @default(SIGNUP)
+  completed      Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@map("onboarding_statuses")
+}
+
+// Referral model - tracks referrals between organizations
+model Referral {
+  id                      String    @id @default(uuid()) @db.Uuid
+  referralCode            String    @unique             // Unique code for tracking referrals
+  referrerOrganization    Organization @relation("ReferrerOrganizations", fields: [referrerOrganizationId], references: [id], onDelete: Cascade)
+  referrerOrganizationId  String    @db.Uuid           // Organization that referred
+  referredOrganization    Organization @relation("ReferredOrganizations", fields: [referredOrganizationId], references: [id], onDelete: Cascade)
+  referredOrganizationId  String    @db.Uuid           // Organization that was referred
+  rewardStatus            String    @default("PENDING") // PENDING, COMPLETED, FAILED
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@unique([referrerOrganizationId, referredOrganizationId])  // Prevent duplicate referrals
+  @@index([referralCode])
+  @@index([referrerOrganizationId])
+  @@index([referredOrganizationId])
+  @@map("referrals")
+}
+
+// RefreshToken model - stores refresh tokens for session management
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  token     String   @unique
+  user      User     @relation("UserRefreshTokens", fields: [userId], references: [id], onDelete: Cascade)
+  userId    String   @db.Uuid
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// AuditLog model - tracks user actions for security and compliance
+model AuditLog {
+  id             String       @id @default(uuid()) @db.Uuid
+  organization   Organization @relation("OrganizationAuditLogs", fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String       @db.Uuid
+  userId         String?      @db.Uuid              // Nullable for system-level actions
+  action         String                             // Action type (e.g., LOGIN, CREATE_USER, etc.)
+  metadata       Json?                              // Additional context as JSON
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// Feature Flag model - gradual rollout and country targeting
+model FeatureFlag {
+  id               String    @id @default(uuid()) @db.Uuid
+  name             String    @unique
+  enabled          Boolean   @default(false)
+  rolloutRegions   String[]  @default([])
+  enabledCountries String[]  @default([])
+  disabledCountries String[] @default([])
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([name])
+  @@map("feature_flags")
+}
+
+// ============================================
+// ETN SOLUTIONS - NEW MODELS
+// ============================================
+
+// Enum for industry types
+enum IndustryType {
+  SCHOOL
+  HOSPITAL
+  HRMS
+  APARTMENT
+  SALON
+  WARRANTY
+  RETAIL
+  RESTAURANT
+  GYM
+  GENERIC
+}
+
+// Industry model - represents industry-specific modules
+model Industry {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        IndustryType @unique
+  description String?
+  features    Json        // Industry-specific features
+  isActive    Boolean     @default(true)
+  organizations OrganizationModule[]
+  leads       Lead[]
+  demos       Demo[]
+  caseStudies CaseStudy[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@map("industries")
+}
+
+// Organization Module - enables specific industry modules for organizations
+model OrganizationModule {
+  id             String      @id @default(uuid()) @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String      @db.Uuid
+  industry       Industry    @relation(fields: [industryId], references: [id])
+  industryId     String      @db.Uuid
+  enabled        Boolean     @default(false)
+  enabledAt      DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([organizationId, industryId])
+  @@map("organization_modules")
+}
+
+// Enum for lead status
+enum LeadStatus {
+  NEW
+  CONTACTED
+  DEMO
+  TRIAL
+  CONVERTED
+  LOST
+}
+
+// Lead source enum
+enum LeadSource {
+  WEBSITE
+  PARTNER
+  REFERRAL
+  LINKEDIN
+  GOOGLE
+  CAMPAIGN
+  COLD_OUTREACH
+  OTHER
+}
+
+// Lead model - tracks potential customers
+model Lead {
+  id            String      @id @default(uuid()) @db.Uuid
+  email         String
+  phone         String?
+  firstName     String?
+  lastName      String?
+  companyName   String?
+  country       String?
+  industry      Industry?   @relation(fields: [industryTypeId], references: [id])
+  industryTypeId String?    @db.Uuid
+  source        LeadSource  @default(WEBSITE)
+  partnerId     String?     @db.Uuid
+  partner       Partner?    @relation(fields: [partnerId], references: [id])
+  status        LeadStatus  @default(NEW)
+  score         Int         @default(0)
+  notes         String?
+  utmSource     String?
+  utmMedium     String?
+  utmCampaign   String?
+  convertedAt   DateTime?
+  convertedOrgId String?    @db.Uuid
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([email])
+  @@index([status])
+  @@index([source])
+  @@map("leads")
+}
+
+// Enum for demo status
+enum DemoStatus {
+  ACTIVE
+  EXPIRED
+  CONVERTED
+  CANCELLED
+}
+
+// Demo model - tracks demo organizations
+model Demo {
+  id             String      @id @default(uuid()) @db.Uuid
+  email          String
+  firstName      String?
+  lastName       String?
+  companyName    String?
+  phone          String?
+  industry       Industry?   @relation(fields: [industryTypeId], references: [id])
+  industryTypeId String?     @db.Uuid
+  country        String?
+  language       String      @default("en")
+  timezone       String      @default("UTC")
+  expiresAt      DateTime
+  organizationId String?     @db.Uuid
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  status         DemoStatus  @default(ACTIVE)
+  demoData       Json?       // Pre-populated demo data config
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([email])
+  @@index([expiresAt])
+  @@map("demos")
+}
+
+// Partner tier enum
+enum PartnerTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+// Partner branding model - white-label customization
+model PartnerBranding {
+  id            String   @id @default(uuid()) @db.Uuid
+  partner       Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId     String   @unique @db.Uuid
+  logo          String?
+  primaryColor  String?  @default("#667eea")
+  secondaryColor String? @default("#764ba2")
+  domain        String?  // partner.customdomain.com
+  emailDomain   String?
+  customCSS     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("partner_branding")
+}
+
+// Case Study model
+model CaseStudy {
+  id              String      @id @default(uuid()) @db.Uuid
+  title           String
+  industry        Industry?   @relation(fields: [industryTypeId], references: [id])
+  industryTypeId  String?     @db.Uuid
+  country         String?
+  organizationName String
+  organizationLogo String?
+  problemStatement String
+  solution        String
+  results         Json        // Metrics, ROI data
+  testimonial     String?
+  testimonialAuthor String?
+  testimonialRole String?
+  heroImage       String?
+  isPublic        Boolean     @default(false)
+  isFeatured      Boolean     @default(false)
+  slug            String      @unique
+  metaTitle       String?
+  metaDescription String?
+  publishedAt     DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([industryTypeId])
+  @@index([country])
+  @@index([isPublic])
+  @@map("case_studies")
+}
+
+// Social Proof model - trust metrics by country
+model SocialProof {
+  id              String   @id @default(uuid()) @db.Uuid
+  country         String   @unique
+  countryName     String?
+  totalClients    Int      @default(0)
+  totalUsers      Int      @default(0)
+  industriesServed Int     @default(0)
+  avgSatisfaction Float    @default(0)
+  activeSince     DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("social_proofs")
+}
+
+// Regional Pricing model
+model RegionalPricing {
+  id              String   @id @default(uuid()) @db.Uuid
+  country         String   @unique
+  countryName     String?
+  currency        String   @default("USD")
+  currencySymbol  String   @default("$")
+  planProMonthly  Float    // Price in local currency
+  planProYearly   Float
+  planEnterpriseMonthly Float
+  planEnterpriseYearly Float
+  isActive        Boolean  @default(true)
+  discountPercent Float    @default(0) // Purchasing power discount
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("regional_pricing")
+}
+
+// Partner Performance model - tracks partner metrics
+model PartnerPerformance {
+  id                  String   @id @default(uuid()) @db.Uuid
+  partner             Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId           String   @db.Uuid
+  month               DateTime // First day of the month
+  totalLeads          Int      @default(0)
+  convertedLeads      Int      @default(0)
+  totalRevenue        Float    @default(0)
+  commissionEarned    Float    @default(0)
+  activeOrganizations Int      @default(0)
+  churnedOrganizations Int     @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([partnerId, month])
+  @@map("partner_performance")
+}
+

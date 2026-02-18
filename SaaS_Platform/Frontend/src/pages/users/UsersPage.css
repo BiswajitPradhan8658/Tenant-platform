@@ -1,0 +1,69 @@
+.users-page {
+  padding: 24px;
+}
+
+.users-page h1 {
+  margin-bottom: 24px;
+  font-size: 28px;
+  color: #1f2937;
+}
+
+.users-table {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.users-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.users-table th,
+.users-table td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.users-table th {
+  background: #f9fafb;
+  font-weight: 600;
+  color: #374151;
+}
+
+.users-table tr:hover {
+  background: #f9fafb;
+}
+
+.role-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.role-badge.SUPER_ADMIN {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.role-badge.ADMIN {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.role-badge.STAFF {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.role-badge.USER {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.user-actions {
+  display: flex;
+  gap: 8px;
+}

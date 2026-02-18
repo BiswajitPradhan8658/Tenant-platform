@@ -1,0 +1,5 @@
+SaaS_Platform/Backend/node_modules/*
+SaaS_Platform/Frontend/node_modules/*
+
+SaaS_Platform/Backend/.env
+SaaS_Platform/Frontend/.env
